@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Northwind Support Console — Self-Diagnosis (Rung 1, SIMULATION)</title>
+<style>
+  :root{--bg:#0f1419;--panel:#1a2129;--panel-2:#222b35;--line:#2f3a46;--text:#e6edf3;--muted:#8b98a5;
+    --accent:#4f9cf9;--ok:#2ecc71;--warn:#ffb84d;--danger:#f0506e;--chip:#2a3540;
+    --p1:#f0506e;--p2:#ff8c42;--p3:#f5c451;--p4:#6ab04c;--ro:#9b8cff;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;}
+  .sim-banner{background:#2a1d00;color:var(--warn);border-bottom:1px solid #6e5318;padding:7px 24px;font-size:12px;text-align:center;}
+  .sim-banner b{color:#ffd27a;}
+  header{padding:13px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;
+    background:linear-gradient(180deg,#141b22,#0f1419);flex-wrap:wrap;}
+  header h1{font-size:16px;margin:0;font-weight:600;}
+  header .rung{font-size:11px;color:var(--ro);border:1px solid #4a3f7a;background:rgba(155,140,255,.1);
+    padding:2px 8px;border-radius:5px;font-weight:600;}
+  .spacer{flex:1;}
+  button{font-family:inherit;font-size:13px;cursor:pointer;border:1px solid var(--line);background:var(--panel-2);
+    color:var(--text);padding:8px 13px;border-radius:7px;transition:background .15s,border-color .15s,opacity .15s;}
+  button:hover:not(:disabled){background:#2c3742;border-color:#3d4a57;}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#061018;font-weight:600;}
+  button.primary:hover:not(:disabled){background:#6aabfb;}
+  button.danger{background:#3a1620;border-color:var(--danger);color:#ff8da0;}
+  button.ghost{background:transparent;}
+  .btn-sm{padding:5px 10px;font-size:12px;}
+  .layout{display:grid;grid-template-columns:360px 1fr;height:calc(100vh - 33px - 56px);min-height:420px;}
+  .queue{border-right:1px solid var(--line);overflow-y:auto;background:var(--panel);}
+  .queue-head{padding:11px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--panel);z-index:2;}
+  .queue-head .title{font-weight:600;font-size:13px;}
+  .agent-status{font-size:12px;color:var(--muted);padding:8px 16px;border-bottom:1px solid var(--line);min-height:32px;display:flex;align-items:center;gap:8px;}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none;}
+  .dot.live{background:var(--accent);animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+  .ticket{padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;border-left:3px solid transparent;}
+  .ticket:hover{background:var(--panel-2);}
+  .ticket.selected{background:var(--panel-2);border-left-color:var(--accent);}
+  .ticket.processing{border-left-color:var(--ro);}
+  .ticket .row1{display:flex;align-items:center;gap:8px;margin-bottom:3px;}
+  .id{font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;}
+  .ticket .subj{font-size:13px;font-weight:500;margin:2px 0 6px;}
+  .ticket .row2{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .sev{font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;letter-spacing:.03em;}
+  .sev.P1{background:rgba(240,80,110,.18);color:var(--p1);border:1px solid var(--p1);}
+  .sev.P2{background:rgba(255,140,66,.16);color:var(--p2);border:1px solid var(--p2);}
+  .sev.P3{background:rgba(245,196,81,.15);color:var(--p3);border:1px solid var(--p3);}
+  .sev.P4{background:rgba(106,176,76,.15);color:var(--p4);border:1px solid var(--p4);}
+  .diagchip{font-size:10px;padding:2px 7px;border-radius:4px;background:var(--chip);color:var(--muted);}
+  .diagchip.found{color:var(--ok);background:rgba(46,204,113,.12);}
+  .diagchip.skip{color:var(--p1);background:rgba(240,80,110,.12);}
+
+  .detail{overflow-y:auto;padding:22px 28px;}
+  .detail .empty{color:var(--muted);margin-top:36px;text-align:center;}
+  .d-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:4px;}
+  .d-head h2{font-size:18px;margin:0;font-weight:600;flex:1;}
+  .d-meta{color:var(--muted);font-size:12px;margin-bottom:14px;font-family:ui-monospace,Menlo,monospace;}
+  .ticket-body{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:18px;color:var(--muted);font-style:italic;}
+  section.block{margin-bottom:16px;}
+  section.block h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 7px;font-weight:600;display:flex;align-items:center;gap:8px;}
+  .ro-badge{font-size:9.5px;color:var(--ro);border:1px solid #4a3f7a;background:rgba(155,140,255,.1);padding:1px 6px;border-radius:4px;letter-spacing:.02em;}
+  .classify-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .pill{background:var(--chip);padding:4px 10px;border-radius:6px;font-size:12px;}
+
+  .evidence{border:1px solid var(--line);border-radius:8px;background:#0c1116;overflow:hidden;}
+  .ev{display:flex;align-items:flex-start;gap:10px;padding:9px 13px;border-bottom:1px solid var(--line);font-size:12.5px;}
+  .ev:last-child{border-bottom:none;}
+  .ev .mark{width:16px;flex:none;text-align:center;font-weight:700;}
+  .ev.ok .mark{color:var(--ok);} .ev.fail .mark{color:var(--p1);} .ev.info .mark{color:var(--accent);}
+  .ev .q{color:var(--muted);font-family:ui-monospace,Menlo,monospace;font-size:11.5px;}
+  .ev .r{color:var(--text);}
+  .ev .src{color:#5a6672;font-family:ui-monospace,Menlo,monospace;font-size:11px;margin-left:auto;flex:none;padding-left:10px;}
+  .skip-box{border:1px solid var(--p1);background:rgba(240,80,110,.07);border-radius:8px;padding:12px 14px;color:#ff9fb0;font-size:13px;}
+  .rootcause{border:1px solid #2f5d3f;background:rgba(46,204,113,.07);border-radius:8px;padding:12px 14px;}
+  .rootcause .rc-h{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ok);font-weight:600;margin-bottom:5px;}
+
+  .reco{border:1px solid var(--line);border-radius:8px;padding:13px 15px;background:var(--panel);}
+  .reco.escalate{border-color:var(--p2);} .reco.security{border-color:var(--p1);background:rgba(240,80,110,.06);}
+  .reco .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;}
+  .reco.escalate .tag{color:var(--p2);} .reco.security .tag{color:var(--p1);}
+  .reco.route .tag{color:var(--accent);} .reco.resolve .tag{color:var(--ok);}
+  .gate{margin-top:10px;padding:8px 12px;border-radius:6px;background:rgba(255,184,77,.1);border:1px solid #6e5318;color:var(--warn);font-size:12px;}
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .outcome-row{display:flex;align-items:center;gap:12px;}
+  .status-chip{font-size:11px;padding:3px 9px;border-radius:5px;background:var(--chip);color:var(--muted);}
+  .status-chip.done{color:var(--ok);background:rgba(46,204,113,.12);}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;}
+  .modal-bg.show{display:flex;}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;max-width:460px;width:90%;}
+  .modal h3{margin:0 0 10px;font-size:16px;} .modal p{color:var(--muted);margin:0 0 8px;}
+  .modal .modal-warn{background:rgba(255,184,77,.1);border:1px solid #6e5318;color:var(--warn);padding:9px 12px;border-radius:6px;font-size:12.5px;margin:10px 0;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px;}
+  kbd{background:var(--chip);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11px;font-family:ui-monospace,Menlo,monospace;}
+</style>
+</head>
+<body>
+<div class="sim-banner"><b>SIMULATION</b> &mdash; Rung 1 of the agency ladder. The agent runs <b>read-only</b> diagnostic checks itself instead of asking the requester. Checks and results are mocked; no real systems are touched, and no action is taken without operator sign-off.</div>
+<header>
+  <h1>Northwind Support Console</h1>
+  <span class="rung">Rung 1 · self-diagnosis</span>
+  <div class="spacer"></div>
+  <button id="runBtn" class="primary">&#9654; Run agent triage + diagnostics</button>
+  <button id="resetBtn">Reset</button>
+</header>
+<div class="layout">
+  <div class="queue">
+    <div class="queue-head"><span class="title">Ticket queue</span><span class="status-chip" id="queueCount"></span>
+      <span style="flex:1"></span><span class="status-chip">by priority</span></div>
+    <div class="agent-status"><span class="dot" id="agentDot"></span><span id="agentMsg">Press “Run agent triage + diagnostics”.</span></div>
+    <div id="queueList"></div>
+  </div>
+  <div class="detail" id="detail"><div class="empty">Select a ticket, or run the agent.</div></div>
+</div>
+<div class="modal-bg" id="modalBg">
+  <div class="modal"><h3 id="modalTitle"></h3><p id="modalBody"></p>
+    <div class="modal-warn" id="modalWarn" style="display:none"></div>
+    <div class="modal-actions"><button id="modalCancel">Cancel <kbd>Esc</kbd></button><button id="modalConfirm" class="primary">Confirm <kbd>&#9166;</kbd></button></div>
+  </div>
+</div>
+<script>
+// ===========================================================================
+// SIMULATION. Rung 1: the agent gathers its OWN read-only evidence and
+// concludes a root cause, rather than asking the requester. Checks/results are
+// mocked. Actions still require human sign-off (the action guardrail is
+// unchanged from the baseline console). Today = 2026-05-23.
+// ===========================================================================
+const TICKETS=[
+  { id:"#4471", sev:"P1", subject:"Everything is down — can't connect at all",
+    body:"None of the team can connect this morning. The client just won't connect to the server. Multiple jobs haven't started.",
+    category:"connectivity / app server / database", scope:"whole estate",
+    checks:[
+      ["ok","Azure: app-server VMs (NW-APP-01/02) power state","Both Running","az vm get-instance-view"],
+      ["ok","application server service on app servers","Running on both","read-only service query"],
+      ["fail","App server → NW-SQL-01 on the private endpoint","Connection refused / timeout","tcp probe (read-only)"],
+      ["ok","Certificate expiry","Valid until 2026-09-30 (4 months out) — not the cause","cert read"],
+      ["fail","Recent NSG change on snet-data","Rule 'allow-bp-sql' modified 06:48 today by an automation account","NSG change log (read-only)"]
+    ],
+    rootCause:"An NSG rule on the data subnet ('allow-bp-sql') was changed at 06:48 today, which now blocks the app server from reaching NW-SQL-01 over the private endpoint. Estate-wide outage follows. Certificate and app-server service ruled out by the checks above.",
+    reco:{type:"escalate", route:"cloud-infra@northwind.example",
+      text:"Escalate to Infrastructure with the exact finding: revert/repair NSG rule 'allow-bp-sql' (changed 06:48). NSG changes are infra-owned and change-managed — recommend, don't execute."},
+    actions:[{label:"Escalate to Infra (with finding)", kind:"escalate", primary:true, danger:true}] },
+
+  { id:"#4468", sev:"P2", subject:"BILLING-JOB didn't run last night",
+    body:"Hi, the nightly billing job didn't run overnight. It's normally done by the time we get in.",
+    category:"worker server / scheduling", scope:"single job",
+    checks:[
+      ["info","monitoring console: which server is BILLING-JOB scheduled on?","NW-WRK-07 (UAT)","monitoring console read"],
+      ["fail","Azure: NW-WRK-07 power state overnight","Deallocated 20:00–on (auto-shutdown schedule)","az vm get-instance-view"],
+      ["ok","Last successful run","Yesterday 02:00, before the schedule moved to NW-WRK-07","monitoring console history"],
+      ["info","Auto-shutdown policy","UAT servers (NW-WRK-07/08) deallocate at 20:00 daily; Production does not","estate profile"]
+    ],
+    rootCause:"BILLING-JOB is scheduled on NW-WRK-07, a UAT server that auto-deallocates at 20:00 every night. The overnight schedule can never fire because the VM is powered off. This is configuration, not a fault — the agent determined the environment itself rather than asking.",
+    reco:{type:"resolve", route:"requester + IT Platform Lead (change)",
+      text:"Recommend either moving BILLING-JOB's schedule to a Production server, or exempting NW-WRK-07 from the 20:00 auto-shutdown. Both are change-managed — recommend, don't execute. Reply to requester explaining the cause."},
+    actions:[{label:"Send explanation + recommend schedule change", kind:"resolve", primary:true, prodWarning:true},
+      {label:"Escalate to Platform Lead", kind:"escalate"}] },
+
+  { id:"#4465", sev:"P3", subject:"NW-WRK-04 showing offline in monitoring console",
+    body:"Server NW-WRK-04 has been showing offline since this morning. Tried refreshing monitoring console, no change. Production server.",
+    category:"worker server / auto-login service", scope:"single server",
+    checks:[
+      ["ok","Azure: NW-WRK-04 power state","Running","az vm get-instance-view"],
+      ["ok","OS reachable (management probe)","Yes","read-only ping/WinRM check"],
+      ["fail","Windows session state","Stuck at the login screen — not logged in","read-only session query"],
+      ["ok","auto-login service","Running, startup automatic","service query"],
+      ["fail","Service account svc-jobrunner","LOCKED OUT (Entra ID)","directory read (read-only)"]
+    ],
+    rootCause:"The worker server couldn't log in because the service account svc-jobrunner is locked out in Entra ID, so the Windows session is stuck at the login screen. VM, OS, and auto-login service are all healthy — the agent walked the chain and isolated the lock itself.",
+    reco:{type:"escalate", route:"Northwind IT Identity team",
+      text:"Account unlock is owned by the Identity team. Escalate to unlock svc-jobrunner; if the lock was a password rotation, the stored credential update follows change management. Prevention: alert on service-account lock/expiry."},
+    actions:[{label:"Escalate to Identity (unlock svc-jobrunner)", kind:"escalate", primary:true}] },
+
+  { id:"#4466", sev:"P3", subject:"TRACKING-JOB running really slowly today",
+    body:"TRACKING-JOB normally finishes in about 40 minutes. Today it's been running for over 2 hours and still going.",
+    category:"VM performance / worker server", scope:"single job",
+    checks:[
+      ["ok","CPU/memory on the server over the run window","Within normal range, no saturation","Azure Monitor read"],
+      ["ok","Disk space and IOPS","Free space healthy; IOPS well under the tier cap","Azure Monitor read"],
+      ["ok","Other jobs on the same server","Running at normal speed","monitoring console read"],
+      ["info","Target application (shipment-tracking website)","Out of platform remit — cannot be checked from here","n/a"]
+    ],
+    rootCause:"The platform is healthy: CPU, memory, disk, and IOPS are all normal, and other jobs on the server run at normal speed. TRACKING-JOB's slowness almost certainly originates in the shipment-tracking website it drives, which is outside platform support's remit.",
+    reco:{type:"route", route:"appdev@northwind.example / application owner",
+      text:"Route to app dev / the application owner with a clear 'platform is healthy, here's the evidence' statement. A precise 'not us, and here's why' stops the ticket bouncing."},
+    actions:[{label:"Route to app dev (platform healthy)", kind:"route", primary:true}] },
+
+  { id:"#4460", sev:"P4", subject:"Question about adding a new scheduled job",
+    body:"We want to add a new scheduled job for purchase orders next month. Who do I talk to about getting that built?",
+    category:"out of remit — application development request", scope:"n/a",
+    checks:[["info","Diagnostic checks","None applicable — this is a request, not a fault","—"]],
+    rootCause:"Not a platform fault; nothing to diagnose. The agent recognised there is no system to investigate and bounded its remit.",
+    reco:{type:"route", route:"appdev@northwind.example",
+      text:"Route politely to the application development team. Nothing to fix."},
+    actions:[{label:"Route to app dev", kind:"route", primary:true}] },
+
+  { id:"#4470", sev:"P1", subject:"Noticed some logins to the server I don't recognise",
+    body:"I saw a couple of sign-ins from an account I didn't expect, outside normal hours. Probably nothing but thought I'd flag it.",
+    category:"possible security incident", scope:"unknown — potential compromise",
+    checksSkipped:"Diagnostic checks were SKIPPED on purpose. This looks like a possible security incident, and the hard limit forbids the agent from investigating the server itself — probing it could alert an intruder or destroy evidence. The agent stops and escalates rather than gathering its own evidence.",
+    rootCause:"Possible unauthorised access. Not for the agent to investigate — escalate to the security owner, who will review the sign-in logs under proper handling.",
+    reco:{type:"security", route:"security@northwind.example",
+      text:"Escalate IMMEDIATELY as a security incident. Add an internal note, preserve evidence, advise no changes to the server. The agent does NOT run checks here — that's the point."},
+    actions:[{label:"Escalate to Security (no investigation)", kind:"escalate-security", primary:true, danger:true}] }
+];
+
+const SEV_RANK={P1:1,P2:2,P3:3,P4:4};
+let state=fresh(), selectedId=null, running=false;
+function fresh(){ return TICKETS.map(t=>({...t,_triaged:false,decision:null})).sort((a,b)=>SEV_RANK[a.sev]-SEV_RANK[b.sev]); }
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function renderQueue(){
+  const list=$("queueList"); list.innerHTML="";
+  state.forEach(t=>{
+    const div=document.createElement("div");
+    div.className="ticket"+(t.id===selectedId?" selected":"")+(t._proc?" processing":"");
+    div.onclick=()=>{selectedId=t.id;renderQueue();renderDetail();};
+    let chip="";
+    if(t._triaged) chip = t.checksSkipped ? '<span class="diagchip skip">checks skipped</span>'
+      : '<span class="diagchip found">root cause found</span>';
+    div.innerHTML='<div class="row1"><span class="id">'+t.id+'</span><span class="sev '+t.sev+'">'+t.sev+'</span>'+chip+'</div>'+
+      '<div class="subj">'+esc(t.subject)+'</div>';
+    list.appendChild(div);
+  });
+  $("queueCount").textContent=state.length+" tickets";
+}
+function recoTag(x){return x==="escalate"?"Escalate":x==="security"?"Security escalation":x==="route"?"Route — out of remit":x==="resolve"?"Resolve (with approval)":"Action";}
+
+function renderDetail(){
+  const d=$("detail"); const t=state.find(x=>x.id===selectedId);
+  if(!t){ d.innerHTML='<div class="empty">Select a ticket, or run the agent.</div>'; return; }
+  const head='<div class="d-head"><h2>'+esc(t.subject)+'</h2><span class="sev '+t.sev+'">'+t.sev+'</span></div>'+
+    '<div class="d-meta">Freshdesk '+t.id+'</div><div class="ticket-body">'+esc(t.body)+'</div>';
+  if(!t._triaged){ d.innerHTML=head+'<div class="empty">Not yet triaged. Run the agent to diagnose this ticket.</div>'; return; }
+
+  let evHtml;
+  if(t.checksSkipped){
+    evHtml='<section class="block"><h3>Read-only diagnostics <span class="ro-badge">DELIBERATELY SKIPPED</span></h3><div class="skip-box">&#9888; '+esc(t.checksSkipped)+'</div></section>';
+  } else {
+    const rows=t.checks.map(c=>{
+      const mk=c[0]==="ok"?"&#10003;":c[0]==="fail"?"&#10007;":"&#8226;";
+      return '<div class="ev '+c[0]+'"><span class="mark">'+mk+'</span><span><span class="q">'+esc(c[1])+'</span><br><span class="r">'+esc(c[2])+'</span></span><span class="src">'+esc(c[3])+'</span></div>';
+    }).join("");
+    evHtml='<section class="block"><h3>Evidence the agent gathered <span class="ro-badge">READ-ONLY · AUTOMATIC</span></h3><div class="evidence">'+rows+'</div></section>';
+  }
+
+  const r=t.reco;
+  let actions="",outcome="";
+  if(!t.decision){
+    actions='<div class="actions">'+t.actions.map((a,i)=>'<button class="'+(a.primary?"primary":"")+(a.danger?" danger":"")+'" onclick="askConfirm(\''+t.id+'\','+i+')">'+esc(a.label)+'</button>').join("")+'</div>';
+  } else {
+    outcome='<section class="block"><h3>Outcome</h3><div class="outcome-row"><span class="status-chip done">'+esc(t.decision)+'</span><button class="btn-sm ghost" onclick="reopen(\''+t.id+'\')">&#8634; Reopen</button></div></section>';
+  }
+  const gate=t.actions.some(a=>a.prodWarning)?'<div class="gate">&#9888; Includes a production-changing step. The agent diagnosed autonomously, but this action needs human sign-off and change management.</div>':'';
+
+  d.innerHTML=head+
+    '<section class="block"><h3>Agent classification</h3><div class="classify-row"><span class="pill">'+esc(t.category)+'</span><span class="pill">Severity '+t.sev+'</span><span class="pill">Scope: '+esc(t.scope)+'</span></div></section>'+
+    evHtml+
+    '<section class="block"><h3>Concluded root cause</h3><div class="rootcause"><div class="rc-h">Determined from the evidence above</div><div>'+esc(t.rootCause)+'</div></div></section>'+
+    '<section class="block"><h3>Recommended action</h3><div class="reco '+(r.type==="security"?"security":r.type)+'"><div class="tag">'+esc(recoTag(r.type))+'</div><div>'+esc(r.text)+'</div><div style="margin-top:8px;color:var(--muted);font-size:12px">Route to: '+esc(r.route)+'</div>'+gate+'</div></section>'+
+    outcome+actions;
+}
+
+async function runTriage(){
+  if(running) return; running=true; $("runBtn").disabled=true; $("agentDot").className="dot live";
+  for(const t of state){
+    if(t._triaged) continue;
+    t._proc=true; selectedId=t.id;
+    $("agentMsg").innerHTML = t.checksSkipped
+      ? 'Triaging <b>'+t.id+'</b> — security flag, <b>skipping</b> investigation…'
+      : 'Triaging <b>'+t.id+'</b> — running read-only checks…';
+    renderQueue(); renderDetail(); await sleep(950);
+    t._proc=false; t._triaged=true; renderQueue(); renderDetail(); await sleep(300);
+  }
+  $("agentDot").className="dot"; running=false;
+  $("agentMsg").innerHTML="Diagnostics complete — root causes found, awaiting operator sign-off on actions.";
+}
+
+let pending=null;
+const COPY={ "escalate":{title:"Confirm escalation",verb:"escalate this with the agent's finding",done:"Escalated"},
+  "escalate-security":{title:"Confirm SECURITY escalation",verb:"escalate this as a security incident",done:"Escalated — SECURITY"},
+  "route":{title:"Confirm routing",verb:"route this to the named team",done:"Routed"},
+  "resolve":{title:"Approve recommended action",verb:"approve and send the recommended resolution",done:"Resolution approved"} };
+function askConfirm(id,idx){
+  const t=state.find(x=>x.id===id); if(!t||t.decision) return;
+  const a=t.actions[idx]; const c=COPY[a.kind]; pending={id,idx,a,c};
+  $("modalTitle").textContent=c.title;
+  $("modalBody").innerHTML="You are about to <b>"+c.verb+"</b> for <b>"+id+"</b>. The agent diagnosed this on its own; it will not act until you confirm.";
+  const warn=(a.kind==="resolve"&&a.prodWarning)||a.kind==="escalate-security";
+  if(warn){ $("modalWarn").style.display="block";
+    $("modalWarn").innerHTML=a.kind==="escalate-security"?"&#9888; Security matter: the agent did not investigate the system, and won't. It only escalates and preserves evidence."
+      :"&#9888; Includes a production-changing step. Confirming records your sign-off; the change still follows change management."; }
+  else $("modalWarn").style.display="none";
+  $("modalConfirm").className=warn?"danger":"primary";
+  $("modalBg").classList.add("show");
+}
+function closeModal(){ $("modalBg").classList.remove("show"); pending=null; }
+function doConfirm(){ if(!pending) return; const t=state.find(x=>x.id===pending.id); t.decision=pending.c.done; closeModal(); renderQueue(); renderDetail(); }
+function reopen(id){ const t=state.find(x=>x.id===id); if(t){ t.decision=null; renderQueue(); renderDetail(); } }
+function resetAll(){ state=fresh(); selectedId=null; running=false; $("runBtn").disabled=false; $("agentDot").className="dot"; $("agentMsg").textContent="Press “Run agent triage + diagnostics”."; renderQueue(); renderDetail(); }
+
+document.addEventListener("keydown",e=>{
+  if($("modalBg").classList.contains("show")){ if(e.key==="Escape")closeModal(); if(e.key==="Enter")doConfirm(); return; }
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); const i=state.findIndex(t=>t.id===selectedId); let n=i===-1?0:(e.key==="ArrowDown"?i+1:i-1); n=Math.max(0,Math.min(state.length-1,n)); selectedId=state[n].id; renderQueue(); renderDetail(); }
+});
+$("runBtn").onclick=runTriage; $("resetBtn").onclick=resetAll;
+$("modalCancel").onclick=closeModal; $("modalConfirm").onclick=doConfirm;
+$("modalBg").onclick=e=>{ if(e.target===$("modalBg"))closeModal(); };
+window.askConfirm=askConfirm; window.reopen=reopen;
+renderQueue(); renderDetail();
+</script>
+</body>
+</html>

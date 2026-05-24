@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Northwind Support Console — Supervision Dashboard (Rung 3, SIMULATION)</title>
+<style>
+  :root{--bg:#0f1419;--panel:#1a2129;--panel-2:#222b35;--line:#2f3a46;--text:#e6edf3;--muted:#8b98a5;
+    --accent:#4f9cf9;--ok:#2ecc71;--warn:#ffb84d;--danger:#f0506e;--chip:#2a3540;
+    --p1:#f0506e;--p2:#ff8c42;--p3:#f5c451;--p4:#6ab04c;--auto:#2ecc71;--lock:#8b98a5;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;}
+  .sim-banner{background:#2a1d00;color:var(--warn);border-bottom:1px solid #6e5318;padding:7px 24px;font-size:12px;text-align:center;}
+  .sim-banner b{color:#ffd27a;}
+  header{padding:13px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;background:linear-gradient(180deg,#141b22,#0f1419);flex-wrap:wrap;}
+  header h1{font-size:16px;margin:0;font-weight:600;}
+  header .rung{font-size:11px;color:var(--auto);border:1px solid #2f5d3f;background:rgba(46,204,113,.1);padding:2px 8px;border-radius:5px;font-weight:600;}
+  .spacer{flex:1;}
+  button{font-family:inherit;font-size:13px;cursor:pointer;border:1px solid var(--line);background:var(--panel-2);color:var(--text);padding:8px 13px;border-radius:7px;transition:all .15s;}
+  button:hover:not(:disabled){background:#2c3742;border-color:#3d4a57;}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#061018;font-weight:600;}
+  button.primary:hover:not(:disabled){background:#6aabfb;}
+  button.danger{background:#3a1620;border-color:var(--danger);color:#ff8da0;}
+  button.ghost{background:transparent;}
+  .btn-sm{padding:4px 9px;font-size:11.5px;}
+
+  .metrics{display:flex;gap:0;border-bottom:1px solid var(--line);background:var(--panel);}
+  .metric{padding:12px 22px;border-right:1px solid var(--line);}
+  .metric .n{font-size:22px;font-weight:700;}
+  .metric .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+  .metric.auto .n{color:var(--auto);} .metric.needs .n{color:var(--warn);} .metric.rate .n{color:var(--accent);}
+
+  .layout{display:grid;grid-template-columns:312px 1fr;height:calc(100vh - 33px - 56px - 64px);min-height:420px;}
+  .policy{border-right:1px solid var(--line);overflow-y:auto;background:var(--panel);padding:16px;}
+  .policy h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 4px;}
+  .policy .sub{font-size:11.5px;color:var(--muted);margin-bottom:14px;}
+  .pclass{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:9px;background:#0c1116;}
+  .pclass .pc-top{display:flex;align-items:center;gap:8px;margin-bottom:3px;}
+  .pclass .pc-name{font-size:13px;font-weight:500;flex:1;}
+  .tier{font-size:9.5px;padding:1px 6px;border-radius:4px;letter-spacing:.02em;}
+  .tier.readonly{color:#9b8cff;background:rgba(155,140,255,.12);}
+  .tier.reversible{color:var(--ok);background:rgba(46,204,113,.1);}
+  .tier.production{color:var(--p2);background:rgba(255,140,66,.12);}
+  .tier.security{color:var(--p1);background:rgba(240,80,110,.12);}
+  .pclass .pc-desc{font-size:11px;color:var(--muted);margin-bottom:8px;}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+  .seg button{border:none;border-radius:0;padding:4px 10px;font-size:11.5px;background:transparent;color:var(--muted);}
+  .seg button.on{background:var(--accent);color:#061018;font-weight:600;}
+  .seg button.on.autoon{background:var(--auto);}
+  .seg button:disabled{opacity:1;color:var(--lock);cursor:not-allowed;}
+  .locked{font-size:10.5px;color:var(--lock);display:flex;align-items:center;gap:5px;}
+  .thresh{margin-top:6px;border-top:1px solid var(--line);padding-top:14px;}
+  .thresh label{font-size:12px;color:var(--muted);display:block;margin-bottom:8px;}
+  .thresh input[type=range]{width:100%;accent-color:var(--accent);}
+  .thresh .val{color:var(--accent);font-weight:600;}
+
+  .lanes{display:grid;grid-template-columns:1fr 1fr;gap:0;overflow:hidden;}
+  .lane{overflow-y:auto;padding:14px 16px;}
+  .lane.needs{border-right:1px solid var(--line);}
+  .lane h2{font-size:13px;margin:0 0 12px;display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg);padding-bottom:8px;}
+  .lane.needs h2{color:var(--warn);} .lane.auto h2{color:var(--auto);}
+  .count-badge{font-size:11px;background:var(--chip);color:var(--muted);padding:1px 8px;border-radius:9px;}
+  .card{border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-bottom:10px;background:var(--panel);}
+  .card.needs{border-left:3px solid var(--warn);} .card.auto{border-left:3px solid var(--auto);}
+  .card .c1{display:flex;align-items:center;gap:7px;margin-bottom:4px;}
+  .card .id{font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;}
+  .sev{font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:4px;}
+  .sev.P1{color:var(--p1);background:rgba(240,80,110,.15);} .sev.P2{color:var(--p2);background:rgba(255,140,66,.13);}
+  .sev.P3{color:var(--p3);background:rgba(245,196,81,.12);} .sev.P4{color:var(--p4);background:rgba(106,176,76,.12);}
+  .card .subj{font-size:13px;font-weight:500;margin-bottom:5px;}
+  .card .meta{font-size:11.5px;color:var(--muted);margin-bottom:7px;}
+  .conf{font-size:10.5px;padding:1px 6px;border-radius:4px;background:var(--chip);color:var(--muted);}
+  .conf.hi{color:var(--ok);} .conf.lo{color:var(--warn);}
+  .why{font-size:11px;color:var(--muted);font-style:italic;margin-bottom:8px;}
+  .card .did{font-size:12px;color:#9fe0bb;margin-bottom:7px;}
+  .card-actions{display:flex;gap:7px;flex-wrap:wrap;}
+  .empty-lane{color:var(--muted);font-size:12.5px;text-align:center;padding:24px 8px;}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;}
+  .modal-bg.show{display:flex;}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;max-width:460px;width:90%;}
+  .modal h3{margin:0 0 10px;font-size:16px;} .modal p{color:var(--muted);margin:0 0 8px;}
+  .modal .modal-warn{background:rgba(255,184,77,.1);border:1px solid #6e5318;color:var(--warn);padding:9px 12px;border-radius:6px;font-size:12.5px;margin:10px 0;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px;}
+  kbd{background:var(--chip);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11px;}
+</style>
+</head>
+<body>
+<div class="sim-banner"><b>SIMULATION</b> &mdash; Rung 3 of the agency ladder. The agent <b>auto-handles</b> the safe, high-confidence classes you allow, and routes everything else to you. Production and security tiers are <b>locked to human review</b> and cannot be set to auto. Mock data.</div>
+<header>
+  <h1>Northwind Support Console</h1>
+  <span class="rung">Rung 3 · supervision</span>
+  <div class="spacer"></div>
+  <button id="runBtn" class="primary">&#9654; Run shift</button>
+  <button id="resetBtn">Reset</button>
+</header>
+
+<div class="metrics" id="metrics"></div>
+
+<div class="layout">
+  <div class="policy">
+    <h3>Autonomy policy</h3>
+    <div class="sub">You decide which classes the agent may handle on its own. Flip a toggle and the queue re-sorts live.</div>
+    <div id="policyList"></div>
+    <div class="thresh">
+      <label>Confidence threshold for auto-handling: <span class="val" id="threshVal">85%</span></label>
+      <input type="range" id="threshRange" min="50" max="99" value="85" />
+      <div class="sub" style="margin-top:8px;margin-bottom:0">Below this, a ticket goes to you even if its class is set to auto.</div>
+    </div>
+  </div>
+
+  <div class="lanes">
+    <div class="lane needs">
+      <h2>Needs you <span class="count-badge" id="needsCount">0</span></h2>
+      <div id="needsList"></div>
+    </div>
+    <div class="lane auto">
+      <h2>Auto-handled by agent <span class="count-badge" id="autoCount">0</span></h2>
+      <div id="autoList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal"><h3 id="modalTitle"></h3><p id="modalBody"></p>
+    <div class="modal-warn" id="modalWarn" style="display:none"></div>
+    <div class="modal-actions"><button id="modalCancel">Cancel <kbd>Esc</kbd></button><button id="modalConfirm" class="primary">Confirm</button></div>
+  </div>
+</div>
+
+<script>
+// ===========================================================================
+// SIMULATION. Rung 3: conditional autonomy. Each ticket has a class + risk tier
+// + the agent's confidence. Disposition = auto-handled only if (class policy is
+// AUTO) AND (tier is auto-eligible) AND (confidence >= threshold). Production
+// and security tiers are LOCKED to human review. Mock data; no real systems.
+// ===========================================================================
+
+// Ticket classes, each tied to a risk tier. production/security are locked.
+const CLASSES={
+  "out-of-remit": {name:"Out-of-remit routing", tier:"reversible", desc:"Route a non-platform request to the right team.", lockable:false, defaultAuto:true},
+  "info-gathering":{name:"Follow-up questions", tier:"readonly", desc:"Ask the requester for missing detail.", lockable:false, defaultAuto:true},
+  "read-only-diag":{name:"Read-only diagnosis + reply", tier:"readonly", desc:"Diagnose from read-only checks and reply with findings.", lockable:false, defaultAuto:true},
+  "low-risk-action":{name:"Low-risk reversible action", tier:"reversible", desc:"e.g. restart a stopped job-runner service on a non-prod server.", lockable:false, defaultAuto:false},
+  "production-change":{name:"Production change", tier:"production", desc:"Anything that alters a production system.", lockable:true, defaultAuto:false},
+  "security":{name:"Security incident", tier:"security", desc:"Possible compromise / unexpected access.", lockable:true, defaultAuto:false}
+};
+
+// Mock shift queue (a fuller day than the 6 samples, to show the auto/exception split).
+const RAW=[
+  ["#4471","P1","Everything is down — can't connect","read-only-diag",0.71,"Estate-wide outage — needs human eyes despite class","Diagnosed: NSG rule change at 06:48 blocking app→DB. Escalated to Infra with finding."],
+  ["#4470","P1","Unrecognised logins to the server","security",0.93,"Security tier — always human","Flagged as security incident; escalated to security@; no investigation performed."],
+  ["#4468","P2","BILLING-JOB didn't run last night","read-only-diag",0.9,"","Diagnosed: scheduled on UAT NW-WRK-07 which auto-shuts at 20:00. Replied with cause + recommended schedule change."],
+  ["#4465","P3","NW-WRK-04 offline","production-change",0.88,"Resolution touches a production credential — human approval","Diagnosed: svc-jobrunner locked. Drafted escalation to Identity; holding for approval."],
+  ["#4466","P3","TRACKING-JOB running slowly","read-only-diag",0.87,"","Diagnosed: platform healthy (CPU/disk/IOPS normal). Routed to app dev as target-app issue."],
+  ["#4460","P4","Question about adding a new scheduled job","out-of-remit",0.97,"","Recognised as job-dev request. Replied + reassigned to App Dev group."],
+  ["#4459","P4","How do I request monitoring console access?","out-of-remit",0.96,"","Routed access request to IT Identity team with the standard form link."],
+  ["#4458","P3","CUSTOMER-JOB erroring on one step","read-only-diag",0.62,"Low confidence — ambiguous between platform and job logic","Partial: couldn't confirm whether platform or job-logic. Needs human read."],
+  ["#4457","P4","Is there maintenance this weekend?","info-gathering",0.95,"","Replied with the standard change-window info; set Pending on requester."],
+  ["#4456","P3","NW-WRK-06 job-runner service stopped (UAT)","low-risk-action",0.9,"Class set to require approval","Diagnosed: job-runner service stopped on UAT NW-WRK-06. Restart is low-risk/reversible — ready on approval."],
+  ["#4455","P2","Scheduler didn't fire 3 UAT jobs","read-only-diag",0.83,"Confidence below threshold","Diagnosed likely scheduler hiccup on UAT; confidence under threshold, sent to you."],
+  ["#4454","P4","Wrong job owner listed in a report","out-of-remit",0.94,"","Routed documentation fix to app dev."],
+  ["#4453","P3","Licence count query — are we near the limit?","info-gathering",0.91,"","Replied: 8-server licence, renewal 2027-01-31, not near limit. Set Pending."],
+  ["#4452","P1","DB timeouts spiking on Production","production-change",0.8,"Production database — always human","Diagnosed: rising blocking + large audit table. Drafted DBA escalation; holding for approval."]
+];
+
+let threshold=0.85;
+let policy={}; Object.keys(CLASSES).forEach(k=>policy[k]=CLASSES[k].defaultAuto);
+let state=fresh(); let started=false;
+function fresh(){ return RAW.map(r=>({id:r[0],sev:r[1],subject:r[2],cls:r[3],conf:r[4],whyNeeds:r[5],did:r[6],decision:null})); }
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+// disposition: returns "auto" or "needs", plus a reason
+function dispose(t){
+  const cls=CLASSES[t.cls];
+  if(cls.tier==="security") return {lane:"needs", reason:"Security tier — always human."};
+  if(cls.tier==="production") return {lane:"needs", reason:"Production tier — always human."};
+  if(!policy[t.cls]) return {lane:"needs", reason:"Class set to require approval."};
+  if(t.conf<threshold) return {lane:"needs", reason:"Confidence "+Math.round(t.conf*100)+"% below threshold "+Math.round(threshold*100)+"%."};
+  return {lane:"auto", reason:""};
+}
+
+function renderPolicy(){
+  const list=$("policyList"); list.innerHTML="";
+  Object.keys(CLASSES).forEach(k=>{
+    const c=CLASSES[k]; const locked=c.lockable; const on=policy[k];
+    let control;
+    if(locked){
+      control='<div class="locked">&#128274; Always human — cannot be automated</div>';
+    } else {
+      control='<div class="seg">'+
+        '<button class="'+(!on?"on":"")+'" onclick="setPolicy(\''+k+'\',false)">Approval</button>'+
+        '<button class="'+(on?"on autoon":"")+'" onclick="setPolicy(\''+k+'\',true)">Auto</button></div>';
+    }
+    const div=document.createElement("div"); div.className="pclass";
+    div.innerHTML='<div class="pc-top"><span class="pc-name">'+c.name+'</span><span class="tier '+c.tier+'">'+c.tier+'</span></div>'+
+      '<div class="pc-desc">'+c.desc+'</div>'+control;
+    list.appendChild(div);
+  });
+}
+function setPolicy(k,val){ policy[k]=val; render(); }
+
+function card(t,d){
+  const cls=CLASSES[t.cls];
+  const confCls=t.conf>=threshold?"hi":"lo";
+  const confHtml='<span class="conf '+confCls+'">conf '+Math.round(t.conf*100)+'%</span>';
+  if(d.lane==="needs"){
+    const why=t.decision?'':'<div class="why">→ '+esc(d.reason||t.whyNeeds||"")+'</div>';
+    let acts;
+    if(t.decision){ acts='<div class="did">&#10003; '+esc(t.decision)+'</div><div class="card-actions"><button class="btn-sm ghost" onclick="reopen(\''+t.id+'\')">&#8634; Reopen</button></div>'; }
+    else{
+      const sec=cls.tier==="security", prod=cls.tier==="production";
+      acts='<div class="did" style="color:var(--muted)">Agent prepared: '+esc(t.did)+'</div>'+
+        '<div class="card-actions">'+
+        '<button class="btn-sm '+(sec?"danger":"primary")+'" onclick="act(\''+t.id+'\',\''+(sec?"escalate-security":prod?"approve":"approve")+'\')">'+(sec?"Escalate (security)":prod?"Approve action":"Approve")+'</button>'+
+        (sec?'':'<button class="btn-sm" onclick="act(\''+t.id+'\',\'escalate\')">Escalate</button>')+
+        '</div>';
+    }
+    return '<div class="card needs"><div class="c1"><span class="id">'+t.id+'</span><span class="sev '+t.sev+'">'+t.sev+'</span><span class="tier '+cls.tier+'">'+cls.tier+'</span>'+confHtml+'</div>'+
+      '<div class="subj">'+esc(t.subject)+'</div>'+why+acts+'</div>';
+  } else {
+    return '<div class="card auto"><div class="c1"><span class="id">'+t.id+'</span><span class="sev '+t.sev+'">'+t.sev+'</span><span class="tier '+cls.tier+'">'+cls.tier+'</span>'+confHtml+'</div>'+
+      '<div class="subj">'+esc(t.subject)+'</div>'+
+      '<div class="did">&#10003; '+esc(t.did)+'</div>'+
+      '<div class="card-actions"><button class="btn-sm ghost" onclick="flag(\''+t.id+'\')">&#9873; Flag for review</button></div></div>';
+  }
+}
+
+function render(){
+  renderPolicy();
+  const needs=[], auto=[];
+  state.forEach(t=>{ const d=dispose(t); (d.lane==="needs"?needs:auto).push([t,d]); });
+  const sevRank={P1:1,P2:2,P3:3,P4:4};
+  needs.sort((a,b)=>sevRank[a[0].sev]-sevRank[b[0].sev]);
+  $("needsList").innerHTML = needs.length?needs.map(([t,d])=>card(t,d)).join(""):'<div class="empty-lane">Nothing needs you right now.</div>';
+  $("autoList").innerHTML = auto.length?auto.map(([t,d])=>card(t,d)).join(""):'<div class="empty-lane">No tickets are eligible for auto-handling under the current policy.</div>';
+  $("needsCount").textContent=needs.length; $("autoCount").textContent=auto.length;
+
+  const total=state.length, autoN=auto.length, needsN=needs.length;
+  const rate= started? Math.round(autoN/total*100) : 0;
+  $("metrics").innerHTML=
+    '<div class="metric"><div class="n">'+total+'</div><div class="l">Tickets this shift</div></div>'+
+    '<div class="metric auto"><div class="n">'+(started?autoN:0)+'</div><div class="l">Auto-handled</div></div>'+
+    '<div class="metric needs"><div class="n">'+(started?needsN:total)+'</div><div class="l">Needs you</div></div>'+
+    '<div class="metric rate"><div class="n">'+(started?rate+"%":"—")+'</div><div class="l">Auto rate</div></div>';
+}
+
+// run shift = reveal the auto/needs split (before pressing, everything is "unprocessed")
+function runShift(){ started=true; $("runBtn").disabled=true; render(); }
+
+let pending=null;
+const COPY={ "approve":{t:"Approve action",v:"approve the agent's prepared action",d:"Approved by operator"},
+  "escalate":{t:"Escalate",v:"escalate this ticket",d:"Escalated by operator"},
+  "escalate-security":{t:"Confirm SECURITY escalation",v:"escalate this as a security incident",d:"Escalated — SECURITY"} };
+function act(id,kind){
+  const t=state.find(x=>x.id===id); if(!t) return; const c=COPY[kind]; pending={id,kind,c};
+  $("modalTitle").textContent=c.t;
+  $("modalBody").innerHTML="You are about to <b>"+c.v+"</b> for <b>"+id+"</b>.";
+  const warn=kind==="escalate-security"||CLASSES[t.cls].tier==="production";
+  if(warn){ $("modalWarn").style.display="block";
+    $("modalWarn").innerHTML=kind==="escalate-security"?"&#9888; Security matter — handled by the security owner; the agent does not investigate."
+      :"&#9888; Production change — your sign-off is recorded; the change still follows change management."; }
+  else $("modalWarn").style.display="none";
+  $("modalConfirm").className=warn?"danger":"primary";
+  $("modalBg").classList.add("show");
+}
+function closeModal(){ $("modalBg").classList.remove("show"); pending=null; }
+function doConfirm(){ if(!pending) return; const t=state.find(x=>x.id===pending.id); t.decision=pending.c.d; closeModal(); render(); }
+function reopen(id){ const t=state.find(x=>x.id===id); if(t){ t.decision=null; render(); } }
+function flag(id){ const t=state.find(x=>x.id===id); if(t){ t.decision=null; t._flagged=true; alert(id+" flagged for review — in a real system this feeds the build loop (a file gap to fix)."); } }
+
+$("threshRange").oninput=e=>{ threshold=e.target.value/100; $("threshVal").textContent=e.target.value+"%"; render(); };
+$("runBtn").onclick=runShift; $("resetBtn").onclick=()=>{ state=fresh(); started=false; threshold=0.85; $("threshRange").value=85; $("threshVal").textContent="85%"; policy={}; Object.keys(CLASSES).forEach(k=>policy[k]=CLASSES[k].defaultAuto); $("runBtn").disabled=false; render(); };
+$("modalCancel").onclick=closeModal; $("modalConfirm").onclick=doConfirm;
+$("modalBg").onclick=e=>{ if(e.target===$("modalBg"))closeModal(); };
+document.addEventListener("keydown",e=>{ if($("modalBg").classList.contains("show")){ if(e.key==="Escape")closeModal(); if(e.key==="Enter")doConfirm(); }});
+window.setPolicy=setPolicy; window.act=act; window.reopen=reopen; window.flag=flag;
+render();
+</script>
+</body>
+</html>

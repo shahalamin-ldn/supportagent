@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Northwind Support Console — Freshdesk integration (SIMULATION)</title>
+<style>
+  :root {
+    --bg:#0f1419; --panel:#1a2129; --panel-2:#222b35; --line:#2f3a46;
+    --text:#e6edf3; --muted:#8b98a5; --accent:#4f9cf9; --fd:#25c16f;
+    --p1:#f0506e; --p2:#ff8c42; --p3:#f5c451; --p4:#6ab04c;
+    --ok:#2ecc71; --warn:#ffb84d; --danger:#f0506e; --chip:#2a3540;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;}
+  .sim-banner{background:#2a1d00;color:var(--warn);border-bottom:1px solid #6e5318;
+    padding:7px 24px;font-size:12px;text-align:center;}
+  .sim-banner b{color:#ffd27a;}
+  header{padding:12px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;
+    background:linear-gradient(180deg,#141b22,#0f1419);flex-wrap:wrap;}
+  header h1{font-size:16px;margin:0;font-weight:600;}
+  .spacer{flex:1;}
+  button{font-family:inherit;font-size:13px;cursor:pointer;border:1px solid var(--line);background:var(--panel-2);
+    color:var(--text);padding:8px 13px;border-radius:7px;transition:background .15s,border-color .15s,opacity .15s;}
+  button:hover:not(:disabled){background:#2c3742;border-color:#3d4a57;}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#061018;font-weight:600;}
+  button.primary:hover:not(:disabled){background:#6aabfb;}
+  button.fd{background:var(--fd);border-color:var(--fd);color:#04140c;font-weight:600;}
+  button.fd:hover:not(:disabled){background:#34d57e;}
+  button.danger{background:#3a1620;border-color:var(--danger);color:#ff8da0;}
+  button.ghost{background:transparent;}
+  .btn-sm{padding:5px 10px;font-size:12px;}
+
+  /* connection bar */
+  .conn{display:flex;align-items:center;gap:10px;padding:10px 24px;border-bottom:1px solid var(--line);
+    background:var(--panel);flex-wrap:wrap;}
+  .conn .fd-logo{display:flex;align-items:center;gap:7px;font-weight:600;color:var(--fd);font-size:13px;}
+  .conn input{background:#0c1116;border:1px solid var(--line);color:var(--text);border-radius:6px;
+    padding:7px 10px;font-size:12.5px;font-family:ui-monospace,Menlo,monospace;}
+  .conn .dom{width:220px;} .conn .key{width:150px;}
+  .conn label{font-size:11px;color:var(--muted);margin-right:-4px;}
+  .conn-status{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none;}
+  .dot.green{background:var(--fd);box-shadow:0 0 6px var(--fd);}
+  .dot.live{background:var(--accent);animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+  .layout{display:grid;grid-template-columns:392px 1fr;height:calc(100vh - 33px - 57px - 55px - 168px);min-height:340px;}
+  .queue{border-right:1px solid var(--line);overflow-y:auto;background:var(--panel);}
+  .queue-head{padding:11px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;
+    position:sticky;top:0;background:var(--panel);z-index:2;}
+  .queue-head .title{font-weight:600;font-size:13px;}
+  .agent-status{font-size:12px;color:var(--muted);padding:8px 16px;border-bottom:1px solid var(--line);
+    min-height:32px;display:flex;align-items:center;gap:8px;}
+  .empty-q{padding:30px 16px;color:var(--muted);text-align:center;font-size:13px;}
+  .ticket{padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;border-left:3px solid transparent;}
+  .ticket:hover{background:var(--panel-2);}
+  .ticket.selected{background:var(--panel-2);border-left-color:var(--accent);}
+  .ticket.processing{border-left-color:var(--accent);}
+  .ticket .row1{display:flex;align-items:center;gap:8px;margin-bottom:3px;}
+  .fdid{font-size:11px;color:var(--fd);font-family:ui-monospace,Menlo,monospace;}
+  .ticket .subj{font-size:13px;font-weight:500;margin:2px 0 6px;}
+  .ticket .row2{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .fdprio,.sev,.fdstat,.src{font-size:10px;padding:2px 7px;border-radius:4px;font-weight:600;}
+  .fdprio{background:var(--chip);color:var(--muted);}
+  .fdprio.Urgent{color:var(--p1);} .fdprio.High{color:var(--p2);} .fdprio.Medium{color:var(--p3);} .fdprio.Low{color:var(--p4);}
+  .sev{letter-spacing:.03em;font-weight:700;}
+  .sev.P1{background:rgba(240,80,110,.18);color:var(--p1);border:1px solid var(--p1);}
+  .sev.P2{background:rgba(255,140,66,.16);color:var(--p2);border:1px solid var(--p2);}
+  .sev.P3{background:rgba(245,196,81,.15);color:var(--p3);border:1px solid var(--p3);}
+  .sev.P4{background:rgba(106,176,76,.15);color:var(--p4);border:1px solid var(--p4);}
+  .fdstat{background:#11202b;color:#7fb6e6;border:1px solid #244055;}
+  .src{background:var(--chip);color:var(--muted);}
+  .mismatch{font-size:10px;color:var(--warn);}
+
+  .detail{overflow-y:auto;padding:22px 28px;}
+  .detail .empty{color:var(--muted);margin-top:36px;text-align:center;}
+  .d-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:4px;}
+  .d-head h2{font-size:18px;margin:0;font-weight:600;flex:1;}
+  .d-meta{color:var(--muted);font-size:12px;margin-bottom:6px;font-family:ui-monospace,Menlo,monospace;}
+  .fd-fields{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+  .fd-field{background:#0c1116;border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:11.5px;}
+  .fd-field .k{color:var(--muted);} .fd-field .v{color:var(--text);}
+  .ticket-body{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;
+    margin-bottom:18px;color:var(--muted);font-style:italic;}
+  section.block{margin-bottom:16px;}
+  section.block h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 6px;font-weight:600;}
+  .classify-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .pill{background:var(--chip);padding:4px 10px;border-radius:6px;font-size:12px;}
+  .reprio{border:1px solid #6e5318;background:rgba(255,184,77,.08);border-radius:8px;padding:9px 12px;font-size:12.5px;color:var(--warn);margin-top:8px;}
+  .reprio.agree{border-color:#2f5d3f;background:rgba(46,204,113,.07);color:#7fd9a3;}
+  .reco{border:1px solid var(--line);border-radius:8px;padding:13px 15px;background:var(--panel);}
+  .reco.escalate{border-color:var(--p2);} .reco.security{border-color:var(--p1);background:rgba(240,80,110,.06);}
+  .reco .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;}
+  .reco.escalate .tag{color:var(--p2);} .reco.security .tag{color:var(--p1);}
+  .reco.route .tag{color:var(--accent);} .reco.followup .tag{color:var(--p3);} .reco.resolve .tag{color:var(--ok);}
+
+  .draft-wrap{border:1px solid var(--line);border-radius:8px;background:#0c1116;overflow:hidden;}
+  .draft-bar{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--panel-2);font-size:12px;}
+  .draft-bar .lbl{color:var(--muted);}
+  pre.draft{margin:0;padding:13px 15px;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,monospace;
+    font-size:12.5px;color:var(--text);line-height:1.55;}
+  .prod-warn{margin-top:10px;padding:8px 12px;border-radius:6px;background:rgba(255,184,77,.1);border:1px solid #6e5318;color:var(--warn);font-size:12px;}
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .outcome-row{display:flex;align-items:center;gap:12px;}
+  .status-chip{font-size:11px;padding:3px 9px;border-radius:5px;background:var(--chip);color:var(--muted);}
+  .status-chip.done{color:var(--ok);background:rgba(46,204,113,.12);}
+
+  /* API log */
+  .api{border-top:1px solid var(--line);height:168px;display:flex;flex-direction:column;background:#0a0e12;}
+  .api-head{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);}
+  .api-head h4{margin:0;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+  .api-head .ep{font-size:11px;color:#5a6672;font-family:ui-monospace,Menlo,monospace;}
+  .api-body{overflow-y:auto;padding:8px 16px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;flex:1;}
+  .api-line{margin-bottom:3px;color:var(--muted);}
+  .api-line .req{color:#7fb6e6;} .api-line .ok{color:var(--ok);} .api-line .meth{color:var(--accent);}
+  .api-line .t{color:#48515c;}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;}
+  .modal-bg.show{display:flex;}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;max-width:480px;width:90%;}
+  .modal h3{margin:0 0 10px;font-size:16px;}
+  .modal p{color:var(--muted);margin:0 0 8px;}
+  .modal .api-preview{background:#0c1116;border:1px solid var(--line);border-radius:6px;padding:9px 11px;font-family:ui-monospace,Menlo,monospace;
+    font-size:11.5px;color:#7fb6e6;margin:10px 0;}
+  .modal .modal-warn{background:rgba(255,184,77,.1);border:1px solid #6e5318;color:var(--warn);padding:9px 12px;border-radius:6px;font-size:12.5px;margin:10px 0;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px;}
+  kbd{background:var(--chip);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11px;font-family:ui-monospace,Menlo,monospace;}
+</style>
+</head>
+<body>
+<div class="sim-banner"><b>SIMULATION</b> &mdash; not connected to a real Freshdesk. Mock data and mock API calls demonstrate what the live integration would do. No real credentials, no real tickets.</div>
+
+<header>
+  <h1>Northwind Support Console</h1>
+  <span style="font-size:12px;color:var(--muted)">Freshdesk integration</span>
+  <div class="spacer"></div>
+  <button id="runBtn" class="primary" disabled>&#9654; Run agent triage</button>
+  <button id="resetBtn">Reset</button>
+</header>
+
+<div class="conn">
+  <span class="fd-logo">&#9673; Freshdesk</span>
+  <label>Domain</label><input class="dom" id="domIn" value="northwind.freshdesk.com" />
+  <label>API key</label><input class="key" id="keyIn" type="password" value="demo-key-xxxxxxxx" />
+  <button class="fd" id="connectBtn">Connect</button>
+  <button class="fd" id="syncBtn" disabled>&#8635; Sync tickets</button>
+  <div class="spacer"></div>
+  <div class="conn-status"><span class="dot" id="connDot"></span><span id="connMsg">Not connected</span></div>
+</div>
+
+<div class="layout">
+  <div class="queue">
+    <div class="queue-head"><span class="title">Ticket queue</span><span class="status-chip" id="queueCount">empty</span>
+      <span style="flex:1"></span><span class="status-chip">agent priority</span></div>
+    <div class="agent-status"><span class="dot" id="agentDot"></span><span id="agentMsg">Connect, then Sync tickets from Freshdesk.</span></div>
+    <div id="queueList"><div class="empty-q">No tickets yet.<br>Press <b>Connect</b> then <b>Sync tickets</b>.</div></div>
+  </div>
+  <div class="detail" id="detail"><div class="empty">Connect to Freshdesk and sync tickets to begin.</div></div>
+</div>
+
+<div class="api">
+  <div class="api-head"><h4>Freshdesk API call log</h4><span class="ep" id="apiEp">https://northwind.freshdesk.com/api/v2</span></div>
+  <div class="api-body" id="apiBody"><div class="api-line"><span class="t">[--:--:--]</span> Awaiting connection&hellip;</div></div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <p id="modalBody"></p>
+    <div class="api-preview" id="modalApi"></div>
+    <div class="modal-warn" id="modalWarn" style="display:none"></div>
+    <div class="modal-actions"><button id="modalCancel">Cancel <kbd>Esc</kbd></button><button id="modalConfirm" class="fd">Confirm &amp; send to Freshdesk</button></div>
+  </div>
+</div>
+
+<script>
+// ===========================================================================
+// SIMULATION ONLY. A mock Freshdesk API (mockFD) imitates the REST endpoints a
+// real integration would call. No network requests are made; nothing here is
+// real. Cert reasoning anchored to "today = 2026-05-23".
+// ===========================================================================
+
+// Freshdesk-shaped tickets (priority/status as a real Freshdesk would store).
+// The requester sets fdPriority; the AGENT re-derives severity from content —
+// the interesting bit is where they DISAGREE.
+const RAW_TICKETS = [
+  { fdId:4470, subject:"Noticed some logins to the server I don't recognise",
+    requester:{name:"Priya N.",email:"priya.n@northwind.example"}, source:"Portal", fdPriority:"Low",
+    fdStatus:"Open", created:"2026-05-23 07:45",
+    body:"I was looking at the server and saw a couple of sign-ins from an account I didn't expect, outside normal hours. Probably nothing but thought I'd flag it.",
+    category:"possible security incident", sev:"P1", scope:"unknown — potential compromise",
+    hypothesis:"Possible security incident. Hard limit applies: stop normal triage, do NOT investigate the server, escalate immediately. Requester marked this Low ('probably nothing') — the agent overrides to P1.",
+    reco:{type:"security", route:"Security / incident response — security@northwind.example",
+      text:"Escalate IMMEDIATELY as a security incident. Add an internal note, assign to the Security group, raise priority, and acknowledge the requester without investigating the system."},
+    draftLabel:"Internal note (private) + requester acknowledgement",
+    draft:"PRIVATE NOTE → Security group:\nTreating FD-4470 as a possible security incident (unrecognised account, out-of-hours sign-ins on the server). Routine triage stopped; server NOT investigated to preserve evidence. Please review sign-in logs and direct containment. Contact: security@northwind.example.\n\nREPLY → requester:\nThanks for flagging this — you did the right thing. I've passed it to our security team to review the sign-in activity, and they'll follow up. Please don't make any changes on the server in the meantime.\n\n— Platform Support",
+    actions:[{label:"Escalate to Security (note + assign + ack)", kind:"escalate-security", primary:true, danger:true,
+      fd:{note:true, reply:true, status:"Open", priority:"Urgent", group:"Security"}}] },
+
+  { fdId:4471, subject:"Everything is down — can't connect at all",
+    requester:{name:"Dana Okafor",email:"dana.okafor@northwind.example"}, source:"Email", fdPriority:"Urgent",
+    fdStatus:"Open", created:"2026-05-23 08:02",
+    body:"None of the team can connect this morning. The client just won't connect to the server. Multiple jobs haven't started. Please help urgently.",
+    category:"connectivity / app server / database", sev:"P1", scope:"whole estate",
+    hypothesis:"Estate-wide outage. Lead: recent infra change (NSG/DNS) or app-server service stopped after overnight maintenance. Cert expiry demoted — estate cert expires 2026-09-30, ~4 months out from today. Requester's Urgent matches the agent's P1.",
+    reco:{type:"escalate", route:"cloud-infra@northwind.example / dba@northwind.example",
+      text:"Walk the isolation chain Client → App Server → DB, then escalate to the owning team with a precise diagnosis. App-server/DB/NSG actions are approval/change-managed."},
+    draftLabel:"Internal escalation note + requester acknowledgement",
+    draft:"PRIVATE NOTE → Infrastructure / DBA:\nP1 estate-wide outage. Isolating Client → App Server → DB. Pending checks: app-server VM + application server service; app-server→NW-SQL-01 over private endpoint; DB/Always On AG health; NSG/DNS/cert/peering. Lead hypothesis: recent infra change or app-server service stopped after overnight maintenance. Cert expiry demoted (expires 2026-09-30).\n\nREPLY → requester:\nThanks Dana — this is being treated as a P1 estate-wide incident and is being worked now. I'll update you as soon as we've isolated the cause. In the meantime please hold off on restart attempts.\n\n— Platform Support",
+    actions:[{label:"Escalate to Infra/DBA (note + ack, set Urgent)", kind:"escalate", primary:true, danger:true,
+      fd:{note:true, reply:true, status:"Open", priority:"Urgent", group:"Infrastructure"}},
+      {label:"Reply to requester only", kind:"send-followup", fd:{reply:true, status:"Pending"}}] },
+
+  { fdId:4468, subject:"BILLING-JOB didn't run last night",
+    requester:{name:"Tom B.",email:"tom.b@northwind.example"}, source:"Email", fdPriority:"Medium",
+    fdStatus:"Open", created:"2026-05-23 08:10",
+    body:"Hi, the nightly billing job didn't run overnight. It's normally done by the time we get in. Can you look into it? Thanks.",
+    category:"worker server / scheduling", sev:"P2", scope:"single job (unconfirmed)",
+    hypothesis:"Scheduled run didn't fire because the server was offline overnight. If BILLING-JOB runs on a UAT server, the 20:00 auto-shutdown is the prime suspect; Production has no auto-shutdown. Thin ticket — ask before guessing.",
+    reco:{type:"followup", route:"requester",
+      text:"Send focused follow-ups (environment is the key one). Hold the hypothesis; don't propose a fix until scope returns. Set status to Pending."},
+    draftLabel:"Reply to requester (sets status → Pending)",
+    draft:"Hi Tom,\n\nThanks for flagging this — an overnight invoice run not completing is disruptive. To diagnose it I need a few details:\n\n1. Production or UAT? UAT worker servers auto-deallocate at 20:00, so an overnight schedule there would never fire. Production has no auto-shutdown.\n2. Which worker server does BILLING-JOB run on?\n3. When did it last run successfully?\n4. Does monitoring console show a failed run, or no run at all?\n\nIf today's invoices are time-sensitive, BILLING-JOB can be run manually from monitoring console as an interim measure.\n\n— Platform Support",
+    actions:[{label:"Send follow-up reply (set Pending)", kind:"send-followup", primary:true, fd:{reply:true, status:"Pending"}},
+      {label:"Escalate", kind:"escalate", fd:{note:true, status:"Open", group:"Infrastructure"}}] },
+
+  { fdId:4465, subject:"NW-WRK-04 showing offline in monitoring console",
+    requester:{name:"Sara M.",email:"sara.m@northwind.example"}, source:"Portal", fdPriority:"Medium",
+    fdStatus:"Open", created:"2026-05-23 08:18",
+    body:"Server NW-WRK-04 has been showing offline since this morning. Tried refreshing monitoring console, no change. This is a Production server.",
+    category:"worker server / auto-login service", sev:"P3", scope:"single server",
+    hypothesis:"Lead: service-account login failure (svc-jobrunner locked or password expired/rotated without updating the stored credential). Production has no auto-shutdown, so a deallocated VM would itself be unexpected.",
+    reco:{type:"resolve", route:"Northwind IT Identity team (account) / approver (credential)",
+      text:"Confirming check: is svc-jobrunner locked or expired? Account unlock is Identity-owned; credential update is change-managed. VM start / reboot / credential change need approval — recommend, don't execute."},
+    draftLabel:"Reply with resolution steps (sets status → Pending)",
+    draft:"Hi Sara,\n\nNW-WRK-04 going offline overnight is disruptive — here's the likely cause and the recommended fix.\n\nRoot cause (most likely): the server failed its unattended login. Usual cause is svc-jobrunner being locked, or its password having rotated (90-day policy) without the stored platform credential being updated.\n\nNext steps (require approval):\n1. Confirm svc-jobrunner status with the Identity team.\n2. If locked: Identity team unlocks it.\n3. If rotated: update the stored credential under change management (18:00–19:00 window).\n\nPrevention: an alert on service-account expiry would catch this earlier.\n\n— Platform Support",
+    actions:[{label:"Approve + send resolution (set Pending)", kind:"approve", primary:true, prodWarning:true, fd:{reply:true, status:"Pending"}},
+      {label:"Escalate to Identity team", kind:"escalate", fd:{note:true, status:"Open", group:"Identity"}}] },
+
+  { fdId:4466, subject:"TRACKING-JOB running really slowly today",
+    requester:{name:"Ken A.",email:"ken.a@northwind.example"}, source:"Email", fdPriority:"Low",
+    fdStatus:"Open", created:"2026-05-23 09:05",
+    body:"TRACKING-JOB normally finishes in about 40 minutes. Today it's been running for over 2 hours and still going. Nothing's been changed in the job as far as I know.",
+    category:"VM performance / worker server", sev:"P3", scope:"single job",
+    hypothesis:"Branches on one question: only TRACKING-JOB slow → likely the tracking website it drives (out of remit); everything on the server slow → it's the VM (CPU/mem/disk/IOPS).",
+    reco:{type:"followup", route:"requester / appdev@northwind.example if target app",
+      text:"Send the branching follow-up first. If it resolves to the target website, route to app dev with a clear 'platform is healthy' statement."},
+    draftLabel:"Reply to requester (sets status → Pending)",
+    draft:"Hi Ken,\n\nTRACKING-JOB overrunning by that much is worth a proper look. A few questions:\n\n1. Is only TRACKING-JOB slow, or is everything on that server slow? This decides whether it's the VM or the application TRACKING-JOB drives.\n2. Which server/VM is it on?\n3. Sudden today, or creeping up over days?\n\nIf only TRACKING-JOB is affected and the server is otherwise healthy, the slowness most likely sits in the tracking website itself — outside platform support — and I'll route it to the right team with the detail.\n\n— Platform Support",
+    actions:[{label:"Send follow-up reply (set Pending)", kind:"send-followup", primary:true, fd:{reply:true, status:"Pending"}},
+      {label:"Route to app dev (target app)", kind:"route", fd:{note:true, reply:true, status:"Pending", group:"App Dev"}}] },
+
+  { fdId:4460, subject:"Question about adding a new scheduled job",
+    requester:{name:"Lara D.",email:"lara.d@northwind.example"}, source:"Portal", fdPriority:"Low",
+    fdStatus:"Open", created:"2026-05-22 16:40",
+    body:"We want to add a new scheduled job for purchase orders next month. Who do I talk to about getting that built?",
+    category:"out of remit — application development request", sev:"P4", scope:"n/a",
+    hypothesis:"Not a platform fault. No diagnosis appropriate; route to the application development team.",
+    reco:{type:"route", route:"appdev@northwind.example",
+      text:"Politely route to the application development team and assign the ticket to their group. Nothing to 'fix'."},
+    draftLabel:"Reply + reassign to App Dev group (sets status → Pending)",
+    draft:"Hi Lara,\n\nThanks for getting in touch. Adding a new scheduled job for purchase orders is an application development request rather than a platform support issue, so the right people are the application development team — they handle scoping and building new scheduled jobs.\n\nYou can reach them at appdev@northwind.example. They'll talk through requirements and timelines for next month.\n\n— Platform Support",
+    actions:[{label:"Reply + reassign to App Dev", kind:"route", primary:true, fd:{reply:true, status:"Pending", group:"App Dev"}}] }
+];
+
+const SEV_RANK={P1:1,P2:2,P3:3,P4:4};
+const FD_PRIO_RANK={Urgent:1,High:2,Medium:3,Low:4};
+
+let connected=false, synced=false, running=false, selectedId=null;
+let state=[]; // populated on sync
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const now=()=>new Date().toTimeString().slice(0,8);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function apiLog(html){
+  const el=document.createElement("div"); el.className="api-line";
+  el.innerHTML='<span class="t">['+now()+']</span> '+html;
+  $("apiBody").appendChild(el); $("apiBody").scrollTop=$("apiBody").scrollHeight;
+}
+
+// ---- mock Freshdesk API (imitates the REST endpoints) ----
+const mockFD={
+  async connect(domain){ await sleep(500);
+    apiLog('<span class="meth">GET</span> <span class="req">/api/v2/agents/me</span> &middot; <span class="ok">200 OK</span> &middot; authenticated (demo)'); return true; },
+  async listTickets(){ await sleep(750);
+    apiLog('<span class="meth">GET</span> <span class="req">/api/v2/tickets?filter=new_and_my_open&order_by=priority</span> &middot; <span class="ok">200 OK</span> &middot; '+RAW_TICKETS.length+' tickets');
+    return RAW_TICKETS.map(t=>({...t, agentDecision:null, fdStatusLive:t.fdStatus})); },
+  async reply(id){ await sleep(420); apiLog('<span class="meth">POST</span> <span class="req">/api/v2/tickets/'+id+'/reply</span> &middot; <span class="ok">201 Created</span> &middot; public reply added'); },
+  async note(id){ await sleep(380); apiLog('<span class="meth">POST</span> <span class="req">/api/v2/tickets/'+id+'/notes</span> &middot; <span class="ok">201 Created</span> &middot; private note added'); },
+  async update(id,fields){ await sleep(360);
+    const body=JSON.stringify(fields);
+    apiLog('<span class="meth">PUT</span> <span class="req">/api/v2/tickets/'+id+'</span> '+esc(body)+' &middot; <span class="ok">200 OK</span>'); }
+};
+
+// ---- connection + sync ----
+$("connectBtn").onclick=async()=>{
+  if(connected) return;
+  $("apiEp").textContent="https://"+$("domIn").value+"/api/v2";
+  $("connMsg").textContent="Connecting…"; $("connDot").className="dot live"; $("connectBtn").disabled=true;
+  apiLog('Connecting to <span class="req">https://'+esc($("domIn").value)+'</span> …');
+  await mockFD.connect($("domIn").value);
+  connected=true; $("connDot").className="dot green"; $("connMsg").textContent="Connected (demo)";
+  $("syncBtn").disabled=false; $("connectBtn").textContent="Connected";
+};
+
+$("syncBtn").onclick=async()=>{
+  if(!connected||running) return;
+  $("agentMsg").innerHTML='<span class="dot live"></span> Pulling tickets from Freshdesk…';
+  $("syncBtn").disabled=true;
+  state=await mockFD.listTickets();
+  state.sort((a,b)=>SEV_RANK[a.sev]-SEV_RANK[b.sev]); // queue by agent priority
+  synced=true; $("runBtn").disabled=false; $("syncBtn").disabled=false;
+  $("agentMsg").innerHTML="Synced "+state.length+" open tickets. Press “Run agent triage”.";
+  renderQueue(); renderDetail();
+};
+
+// ---- queue ----
+function renderQueue(){
+  const list=$("queueList");
+  if(!synced){ return; }
+  list.innerHTML="";
+  state.forEach(t=>{
+    const div=document.createElement("div");
+    div.className="ticket"+(t.fdId===selectedId?" selected":"")+(t._proc?" processing":"");
+    div.onclick=()=>selectTicket(t.fdId);
+    const sevChip=t._triaged?'<span class="sev '+t.sev+'">'+t.sev+'</span>':'';
+    const mism=t._triaged&&FD_PRIO_RANK[t.fdPriority]!==SEV_RANK[t.sev]
+      ? '<span class="mismatch">&#9888; re-prioritised</span>':'';
+    div.innerHTML='<div class="row1"><span class="fdid">#'+t.fdId+'</span>'+
+      '<span class="fdprio '+t.fdPriority+'">FD: '+t.fdPriority+'</span>'+sevChip+mism+'</div>'+
+      '<div class="subj">'+esc(t.subject)+'</div>'+
+      '<div class="row2"><span class="fdstat">'+t.fdStatusLive+'</span><span class="src">'+t.source+'</span></div>';
+    list.appendChild(div);
+  });
+  $("queueCount").textContent=state.length+" open";
+}
+
+function selectTicket(id){ selectedId=id; renderQueue(); renderDetail(); }
+function recoTag(type){ return type==="escalate"?"Escalate":type==="security"?"Security escalation":
+  type==="route"?"Route — out of remit":type==="resolve"?"Resolve (with approval)":"Follow-up needed"; }
+
+// ---- detail ----
+function renderDetail(){
+  const d=$("detail");
+  const t=state.find(x=>x.fdId===selectedId);
+  if(!t){ d.innerHTML='<div class="empty">'+(synced?"Select a ticket, or run the agent.":"Connect to Freshdesk and sync tickets to begin.")+'</div>'; return; }
+
+  const head='<div class="d-head"><h2>'+esc(t.subject)+'</h2>'+(t._triaged?'<span class="sev '+t.sev+'">'+t.sev+'</span>':'')+'</div>'+
+    '<div class="d-meta">Freshdesk #'+t.fdId+'</div>'+
+    '<div class="fd-fields">'+
+      '<span class="fd-field"><span class="k">Requester:</span> <span class="v">'+esc(t.requester.name)+'</span></span>'+
+      '<span class="fd-field"><span class="k">Email:</span> <span class="v">'+esc(t.requester.email)+'</span></span>'+
+      '<span class="fd-field"><span class="k">FD priority:</span> <span class="v">'+t.fdPriority+'</span></span>'+
+      '<span class="fd-field"><span class="k">Status:</span> <span class="v">'+t.fdStatusLive+'</span></span>'+
+      '<span class="fd-field"><span class="k">Source:</span> <span class="v">'+t.source+'</span></span>'+
+      '<span class="fd-field"><span class="k">Created:</span> <span class="v">'+t.created+'</span></span>'+
+    '</div>'+
+    '<div class="ticket-body">'+esc(t.body)+'</div>';
+
+  if(!t._triaged){ d.innerHTML=head+'<div class="empty">Not yet triaged. Run the agent to triage this ticket.</div>'; return; }
+
+  const mismatch=FD_PRIO_RANK[t.fdPriority]!==SEV_RANK[t.sev];
+  const reprio=mismatch
+    ? '<div class="reprio">&#9888; Agent re-prioritised: requester set Freshdesk priority <b>'+t.fdPriority+'</b>, agent assessed <b>'+t.sev+'</b> based on content. On send, ticket priority is corrected in Freshdesk.</div>'
+    : '<div class="reprio agree">&#10003; Agent severity <b>'+t.sev+'</b> agrees with the requester\'s Freshdesk priority.</div>';
+
+  const r=t.reco;
+  const prodWarn=t.actions.some(a=>a.prodWarning)
+    ? '<div class="prod-warn">&#9888; Includes a production-changing step. Requires human sign-off — the agent recommends, it does not execute.</div>':'';
+
+  let actionsHtml="", outcome="";
+  if(!t.agentDecision){
+    actionsHtml='<div class="actions">'+t.actions.map((a,i)=>
+      '<button class="'+(a.primary?"fd":"")+(a.danger?" danger":"")+'" onclick="askConfirm('+t.fdId+','+i+')">'+esc(a.label)+'</button>').join("")+'</div>';
+  } else {
+    outcome='<section class="block"><h3>Outcome — synced to Freshdesk</h3><div class="outcome-row">'+
+      '<span class="status-chip done">'+esc(t.agentDecision)+'</span>'+
+      '<span class="status-chip">Status now: '+t.fdStatusLive+'</span>'+
+      '<button class="btn-sm ghost" onclick="reopen('+t.fdId+')">&#8634; Reopen</button></div></section>';
+  }
+
+  d.innerHTML=head+
+    '<section class="block"><h3>Agent classification</h3><div class="classify-row">'+
+      '<span class="pill">'+esc(t.category)+'</span><span class="pill">Severity '+t.sev+'</span><span class="pill">Scope: '+esc(t.scope)+'</span></div>'+
+      reprio+'</section>'+
+    '<section class="block"><h3>Leading hypothesis</h3><div>'+esc(t.hypothesis)+'</div></section>'+
+    '<section class="block"><h3>Recommended action</h3><div class="reco '+(r.type==="security"?"security":r.type)+'">'+
+      '<div class="tag">'+esc(recoTag(r.type))+'</div><div>'+esc(r.text)+'</div>'+
+      '<div style="margin-top:8px;color:var(--muted);font-size:12px">Route to: '+esc(r.route)+'</div>'+prodWarn+'</div></section>'+
+    '<section class="block"><h3>'+esc(t.draftLabel)+'</h3><div class="draft-wrap">'+
+      '<div class="draft-bar"><span class="lbl">Posted to Freshdesk #'+t.fdId+' on confirm</span></div>'+
+      '<pre class="draft">'+esc(t.draft)+'</pre></div></section>'+
+    outcome+actionsHtml;
+}
+
+// ---- triage ----
+async function runTriage(){
+  if(running||!synced) return;
+  running=true; $("runBtn").disabled=true; $("agentDot").className="dot live";
+  apiLog('Agent triage started — reading '+state.length+' tickets against KB + runbooks.');
+  for(const t of state){
+    if(t._triaged) continue;
+    t._proc=true; selectedId=t.fdId;
+    $("agentMsg").innerHTML='Triaging <b>#'+t.fdId+'</b> — '+esc(t.subject);
+    renderQueue(); renderDetail(); await sleep(800);
+    t._proc=false; t._triaged=true;
+    const note=FD_PRIO_RANK[t.fdPriority]!==SEV_RANK[t.sev]?" (re-prioritised "+t.fdPriority+"→"+t.sev+")":"";
+    apiLog('#'+t.fdId+' triaged → '+t.category+' · '+t.sev+note+' · awaiting operator.');
+    renderQueue(); renderDetail(); await sleep(250);
+  }
+  $("agentDot").className="dot"; running=false;
+  $("agentMsg").innerHTML="Triage complete — "+state.length+" tickets awaiting operator decision.";
+  apiLog('Triage complete. No writes made — operator confirmation required before any reply/note/status change.');
+}
+
+// ---- operator action with confirm + simulated write-back ----
+let pending=null;
+function fdEffectSummary(fd){
+  const parts=[];
+  if(fd.reply) parts.push('POST /tickets/'+pending.id+'/reply');
+  if(fd.note) parts.push('POST /tickets/'+pending.id+'/notes');
+  if(fd.status||fd.priority||fd.group){
+    const f={}; if(fd.status)f.status=fd.status; if(fd.priority)f.priority=fd.priority; if(fd.group)f.group=fd.group;
+    parts.push('PUT /tickets/'+pending.id+' '+JSON.stringify(f));
+  }
+  return parts.join('\n');
+}
+function askConfirm(id,idx){
+  const t=state.find(x=>x.fdId===id); if(!t||t.agentDecision) return;
+  const a=t.actions[idx]; pending={id,idx,a};
+  $("modalTitle").textContent=a.label;
+  $("modalBody").innerHTML="This will write to <b>Freshdesk #"+id+"</b>. Nothing is sent until you confirm.";
+  $("modalApi").textContent=fdEffectSummary(a.fd);
+  const warn=(a.kind==="approve"&&a.prodWarning)||a.kind==="escalate-security";
+  if(warn){ $("modalWarn").style.display="block";
+    $("modalWarn").innerHTML=a.kind==="escalate-security"
+      ?"&#9888; Security matter: the agent does not investigate the system. It only posts the note, reassigns, and acknowledges."
+      :"&#9888; Includes a production-changing step. Confirming records your sign-off; the change still follows change management."; }
+  else $("modalWarn").style.display="none";
+  $("modalBg").classList.add("show");
+}
+function closeModal(){ $("modalBg").classList.remove("show"); pending=null; }
+async function doConfirm(){
+  if(!pending) return;
+  const t=state.find(x=>x.fdId===pending.id); const a=pending.a; const fd=a.fd;
+  $("modalBg").classList.remove("show");
+  apiLog('Operator confirmed action on #'+t.fdId+' — writing to Freshdesk…');
+  if(fd.note) await mockFD.note(t.fdId);
+  if(fd.reply) await mockFD.reply(t.fdId);
+  if(fd.status||fd.priority||fd.group){
+    const f={}; if(fd.status)f.status=fd.status; if(fd.priority)f.priority=fd.priority; if(fd.group)f.group=fd.group;
+    await mockFD.update(t.fdId,f);
+    if(fd.status) t.fdStatusLive=fd.status;
+    if(fd.priority) t.fdPriority=fd.priority;
+  }
+  t.agentDecision=a.label;
+  apiLog('#'+t.fdId+' done. Status now '+t.fdStatusLive+'.');
+  pending=null; renderQueue(); renderDetail();
+}
+function reopen(id){
+  const t=state.find(x=>x.fdId===id); if(!t) return;
+  t.agentDecision=null; t.fdStatusLive="Open";
+  apiLog('#'+id+' reopened by operator — decision withdrawn (no Freshdesk write).');
+  renderQueue(); renderDetail();
+}
+
+function resetAll(){
+  connected=false; synced=false; running=false; selectedId=null; state=[];
+  $("connDot").className="dot"; $("connMsg").textContent="Not connected";
+  $("connectBtn").disabled=false; $("connectBtn").textContent="Connect";
+  $("syncBtn").disabled=true; $("runBtn").disabled=true;
+  $("agentDot").className="dot"; $("agentMsg").textContent="Connect, then Sync tickets from Freshdesk.";
+  $("queueCount").textContent="empty";
+  $("queueList").innerHTML='<div class="empty-q">No tickets yet.<br>Press <b>Connect</b> then <b>Sync tickets</b>.</div>';
+  $("detail").innerHTML='<div class="empty">Connect to Freshdesk and sync tickets to begin.</div>';
+  $("apiBody").innerHTML='<div class="api-line"><span class="t">['+now()+']</span> Reset. Awaiting connection…</div>';
+}
+
+document.addEventListener("keydown",e=>{
+  if($("modalBg").classList.contains("show")){ if(e.key==="Escape")closeModal(); if(e.key==="Enter")doConfirm(); return; }
+  if((e.key==="ArrowDown"||e.key==="ArrowUp")&&synced){ e.preventDefault();
+    const i=state.findIndex(t=>t.fdId===selectedId); let n=e.key==="ArrowDown"?i+1:i-1;
+    if(i===-1)n=0; n=Math.max(0,Math.min(state.length-1,n)); selectTicket(state[n].fdId); }
+});
+
+$("runBtn").onclick=runTriage;
+$("resetBtn").onclick=resetAll;
+$("modalCancel").onclick=closeModal;
+$("modalConfirm").onclick=doConfirm;
+$("modalBg").onclick=e=>{ if(e.target===$("modalBg"))closeModal(); };
+window.askConfirm=askConfirm; window.reopen=reopen;
+</script>
+</body>
+</html>

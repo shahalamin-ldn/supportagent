@@ -1,0 +1,15 @@
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/
+
+# Never publish the real/work instance or any private notes.
+# (These are not part of this repo — listed here as a guard in case
+#  a local copy is ever dropped in.)
+work/
+SIDE_HUSTLE_NOTES.md
+*.zip
+_unzipped/
